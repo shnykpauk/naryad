@@ -49,7 +49,9 @@ const fmt=d=>{const p=d.split('-');return +p[2]+' '+M[p[1]-1]};
 const wd=d=>['Вс','Пн','Вт','Ср','Чт','Пт','Сб'][new Date(d).getUTCDay()];
 const nw=new Date(),today=nw.getFullYear()+'-'+String(nw.getMonth()+1).padStart(2,'0')+'-'+String(nw.getDate()).padStart(2,'0');
 const ago=d=>Math.round((Date.parse(today)-Date.parse(d))/864e5);
-const getDates=()=>{const a=[];for(let t=Date.parse(S.start);t<=Date.parse(S.end);t+=6048e5)a.push(new Date(t).toISOString().slice(0,10));return a};
+const PLAN_START='2027-02-04',PLAN_END='2027-05-27',OLD_END='2026-12-24';
+const thursdays=(s,e)=>{const a=[];for(let t=Date.parse(s);t<=Date.parse(e);t+=6048e5)a.push(new Date(t).toISOString().slice(0,10));return a};
+const getDates=()=>thursdays(PLAN_START,PLAN_END);
 function calc(){const st={};S.people.forEach(p=>st[p.n]={c0:0,c:0,l0:null,l:null,p:null});
 for(const d of Object.keys(S.duty).sort())S.duty[d].forEach(nm=>{const o=st[nm];if(!o)return;if(d<=today){o.c0++;o.l0=d}else if(!o.p)o.p=d});
 S.people.forEach(p=>{const o=st[p.n];o.c=Math.max(0,o.c0+(p.b||0));o.l=o.l0||p.ol||null});return st}
@@ -58,13 +60,13 @@ S.people.forEach(p=>{const o=st[p.n];o.c=Math.max(0,o.c0+(p.b||0));o.l=o.l0||p.o
 function migrate(){const st=calc();S.people.forEach(p=>{const o=st[p.n];
 if(p.oc!=null){const b=p.oc-o.c0;if(b)p.b=b;else delete p.b;delete p.oc}
 if(p.ol!=null&&(o.l0||!p.ol))delete p.ol})}
-const DZ_END='2026-12-24';let openZ=null;
+const DZ_END='2027-05-27';let openZ=null;
 const dzDates=()=>getDates().filter(d=>d>today&&d<=DZ_END);
 function render(){
 const app=document.getElementById('app');if(!S){app.textContent='Загрузка…';return}
 const dates=getDates(),ppl=S.people,st=calc();
 const next=dates.find(d=>d>today),max=Math.max(1,...Object.values(st).map(o=>o.c)),total=Object.values(st).reduce((a,o)=>a+o.c,0),elig=ppl.filter(p=>!p.ex).length,nd=S.duty[next]||[];
-const cands=ppl.filter(p=>!p.ex&&!nd.includes(p.n)).map((p,i)=>({p,s:st[p.n],i})).sort((a,b)=>a.s.c-b.s.c||(a.s.l||'').localeCompare(b.s.l||'')||a.i-b.i).slice(0,6);
+const cands=ppl.filter(p=>!p.ex&&!nd.includes(p.n)).map((p,i)=>({p,s:st[p.n],i})).sort((a,b)=>a.s.c-b.s.c||(a.s.l||'').localeCompare(b.s.l||'')||a.i-b.i).slice(0,10);
 let h=`<h2 style="margin-bottom:12px">Кандидаты на ближайший наряд</h2><div class="grid">`;
 cands.forEach((x,k)=>{h+=`<div class="cand"><div class="k">№${k+1}</div><div class="n">${x.p.n}</div><div class="r">${x.s.l?'Нарядов: '+x.s.c+' · был '+fmt(x.s.l)+' ('+ago(x.s.l)+' дн. назад)':'Ещё ни разу не ходил'}</div></div>`});
 h+=`</div><h2>Весь список</h2><p class="sub">Фамилия, последний наряд и количество нарядов</p><div class="card"><table><tr><th>№</th><th>Фамилия, инициалы</th><th>Последний наряд</th><th>Нарядов<div style="font-size:11px;font-weight:400;text-transform:none;letter-spacing:0;max-width:190px;margin-top:2px">Количество нарядов ведется за текущий семестр, а не общее количество</div></th></tr>`;
@@ -79,7 +81,7 @@ if(owner&&openD===d)c+='<div class="pick">'+ppl.map((p,i)=>`<button class="${l.i
 return c+'</div>'};
 dates.filter(d=>d>today).forEach(d=>h+=card(d));
 h+='</div>';
-h+=`<h2>Ранее ходили в наряд</h2><p class="sub">Прошедшие наряды, от последнего к первому</p><div class="dts">`+[...new Set([...dates.filter(d=>d<=today),...Object.keys(S.duty).filter(d=>d<=today)])].sort().reverse().map(card).join('')+'</div>';
+h+=`<h2>Ранее ходили в наряд</h2><p class="sub">Прошедшие наряды, от последнего к первому</p><div class="dts">`+[...new Set([...thursdays(S.start,OLD_END).filter(d=>d<=today),...dates.filter(d=>d<=today),...Object.keys(S.duty).filter(d=>d<=today)])].sort().reverse().map(card).join('')+'</div>';
 h+=`<h2>Дежурство</h2><div class="dts">`;
 const dz=S.dezh||{};
 h+=dzDates().map(d=>{const l=dz[d]||[];let c=`<div class="dt ${d===today?'nx':''}"><h4><span>${wd(d)}, ${fmt(d)}</span><span class="em">${d===today?'сегодня':''}</span></h4>${l.length?l.map(n=>'<span class="chip">'+n+'</span>').join(''):'<span class="em">никто не назначен</span>'}${owner?'<div><button class="ed" data-a="zopen" data-d="'+d+'">'+(openZ===d?'Закрыть':'Изменить')+'</button></div>':''}`;
